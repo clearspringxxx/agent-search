@@ -23,14 +23,23 @@
 - Windows 与 macOS/Linux 的命令要区分。
 - 解析失败、权限不足、目录冲突时停止并询问，不要强行写入。
 
+## Payload 提取规则（重要）
+
+Payload 在文件末尾，每个块以**整行**的 `<<<FILE:name>>>` 开始，以**整行**的 `<<<END:name>>>` 结束。
+
+- 必须按**整行**匹配（例如 `^<<<FILE:name>>>$`），不要用 `indexOf` 或普通子串搜索。
+- 如果只能用子串搜索，取**最后一次**出现，避免匹配到正文里提到的名字。
+- 只写两个 marker 行之间的**原始字节**；不要写入 marker 本身。
+- 当前每个 payload 块恰好包含一个结尾换行；原样保留，不要额外添加空行，也不要删除它。
+
 ## 第 0 步：扫描环境
 
 执行并记录：
 
 - OS：Windows / macOS / Linux
-- HOME：Windows `$env:USERPROFILE`，Unix `$HOME`
+- HOME：Windows 用 `$env:USERPROFILE`（Git Bash 的 `~` 可能指向 `$HOME`，不要混用；写文件时显式拼接 `USERPROFILE`），Unix 用 `$HOME`
 - Node/npm：`node -v`、`npm -v`（要求 Node >= 18；缺失则停止，提示先安装 Node）
-- CLI：`claude`、`codex`、`opencode` 是否存在（Windows 用 `where`，Unix 用 `command -v`）
+- CLI：`claude`、`codex`、`opencode` 是否存在（Windows PowerShell/cmd 用 `where`；Git Bash/Unix 用 `command -v`）
 - 已存在的配置/目录：
   - `~/.claude.json`
   - `~/.claude/CLAUDE.md`
@@ -68,7 +77,7 @@
 
 ## 第 2 步：安装 AGENTS.md 策略
 
-内容在文件末尾的 `<<<FILE:AGENTS.md>>>` 块中。
+内容在文件末尾的 `FILE:AGENTS.md` 块中（按整行 marker 提取，见「Payload 提取规则」）。
 
 目标：
 
@@ -80,7 +89,7 @@
 
 规则：
 
-1. 对每个选中的 CLI：
+1. 对每个选中的 CLI，按以下顺序判断：
    - 目标不存在 → 创建父目录，写入：
 
      ```md
@@ -89,18 +98,19 @@
      <!-- agent-search:search-routing:end -->
      ```
 
-   - 目标存在且包含 `<!-- agent-search:search-routing:start -->` → 报告「已存在，跳过」。
-   - 目标存在但不含标记：
-     - 先备份为 `<file>.bak-YYYYMMDD-HHMMSS`。
-     - 在文件末尾追加一个空行 + 标记段落；不改动原有内容。
-   - 如果文件里有 `## 搜索路由` 但没有标记 → 报告「疑似已安装」，问用户是追加还是跳过。
-2. 对 Codex / OpenCode，在追加的标记段落末尾再加一句：
+   - 目标存在且包含 start 标记 → 报告「已存在，跳过」。
+   - 目标存在、无标记、但有 `## 搜索路由` → 报告「疑似已安装」，先问用户；用户选择追加后，备份为 `<file>.bak-YYYYMMDD-HHMMSS` 再追加。
+   - 目标存在、无标记、也无 `## 搜索路由` → 备份为 `<file>.bak-YYYYMMDD-HHMMSS` 后追加；不改动原有内容。
+   - 追加时在文件末尾加**恰好一个**空行 + 标记段落。
+2. 对 Codex / OpenCode，在标记段落内、`<!-- agent-search:search-routing:end -->` 之前，加一个空行再加一句：
    `如果当前 agent 不支持 skill 自动加载，直接读取 ~/.agents/skills/strategy-search/SKILL.md 和 reference.md。`
 3. 写入前读取原文件；追加后确认只多出标记段落。
 
+> Claude Code 的追加段落不需要第 2 条的 fallback 句；只有 Codex/OpenCode 需要。
+
 ## 第 3 步：安装 skills
 
-源文件在文件末尾的 `<<<FILE:...>>>` 块中。
+源文件在文件末尾对应的 payload 块中（按整行 marker 提取；marker 名就是下面的相对路径）。
 
 目标目录：
 
@@ -119,14 +129,19 @@
 规则：
 
 - 目标目录不存在 → 创建并写入。
-- 目标目录存在：
-  - 逐文件比较内容；全部一致 → 报告「已存在，跳过」。
+- 目标目录存在但为空 → 直接写入（不算覆盖）。
+- 目标目录存在且非空：
+  - 只比较本次要安装的这 5 个文件；全部一致 → 报告「已存在，跳过」，目录里的其他文件不要动。
   - 有差异 → 默认跳过并提示；问用户是否覆盖。覆盖前备份整个目录为 `<dir>.bak-YYYYMMDD-HHMMSS`。
 - 如果用户选了 Claude Code：
-  - Windows：`cmd /c mklink /J "%USERPROFILE%\.claude\skills" "<实际 skills 目录>"`
+  - Windows（PowerShell/cmd）：先确保 `<USERPROFILE>\.claude` 存在，再执行
+    `cmd /c mklink /J "%USERPROFILE%\.claude\skills" "<实际 skills 目录的 Windows 绝对路径>"`
+  - Windows（Git Bash）：必须禁用 MSYS 路径转换，并用 Windows 绝对路径：
+    `MSYS_NO_PATHCONV=1 cmd.exe /c mklink /J "<USERPROFILE 的 Windows 路径>\.claude\skills" "<实际 skills 目录的 Windows 绝对路径>"`
   - macOS/Linux：`ln -s "<实际 skills 目录>" "$HOME/.claude/skills"`
   - 已存在且指向同一目录 → 「已链接，跳过」。
   - 已存在但不是链接（真实目录）→ 不删除；提示用户手动合并/改名，或跳过。
+  - mklink 输出可能因 GBK 乱码，以 exit code 0 和 `dir /AL` 结果为准。
 - 不假设 Codex/OpenCode 自动加载 skill；AGENTS.md 已告诉它们去读 `~/.agents/skills/strategy-search/`。
 
 ## 第 4 步：安装四个 MCP
@@ -184,9 +199,15 @@ const p = process.env.USERPROFILE
   : process.env.HOME + '/.claude.json';
 const c = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
 c.mcpServers = c.mcpServers || {};
-if (!c.mcpServers['context7']) c.mcpServers['context7'] = { /* ... */ };
-// ... 其他三个同理 ...
-fs.writeFileSync(p, JSON.stringify(c, null, 2) + '\n');
+let added = false;
+if (!c.mcpServers['context7']) {
+  c.mcpServers['context7'] = { /* 具体对象见上方模板 */ };
+  added = true;
+}
+// ... 其他三个同理，只有不存在时才赋值并把 added 设为 true ...
+if (added) {
+  fs.writeFileSync(p, JSON.stringify(c, null, 2) + '\n');
+}
 ```
 
 ### 4.2 Codex（`~/.codex/config.toml` → `[mcp_servers.<name>]`）
@@ -212,6 +233,11 @@ url = "https://mcp.brightdata.com/mcp?token=<KEY>"
 - 用 `grep`/`Select-String` 检查 `[mcp_servers.<name>]` 是否存在；存在则跳过。
 - 不存在则追加到文件末尾；先备份。
 - TOML 字符串里的 `"` 和 `\` 要转义；key 通常只含字母数字和 `-`，直接写入即可。
+- 上面的 `# Windows...` 是说明注释，**不要写进 config.toml**；Unix 用 `command = "npx"`、`args = ["-y", ...]`。
+- 可选但推荐：用真实 CLI 校验 TOML：
+  `CODEX_HOME=<codex 配置目录> codex mcp list`
+  退出码 0 且列出 4 个新 server 即通过（Temp 目录下可能有 PATH alias 警告，可忽略）。
+- 注意：`codex mcp list` 可能在 `CODEX_HOME` 下创建 `mcp-oauth-locks/` 锁文件，这是正常副作用，不是配置变更。
 
 ### 4.3 OpenCode（`~/.config/opencode/opencode.json` → `mcp.servers`）
 
@@ -259,7 +285,7 @@ Remote：
 ### 4.4 共同规则
 
 - 只安装用户选中的 MCP；没给 key 的跳过（Context7 按第 1 步的规则处理）。
-- 已有同名 server 不覆盖；报告「已存在，跳过」。
+- 已有同名 server 不覆盖；报告「已存在，跳过」。已有 server 时**不要写文件**；只有实际新增时才写，避免整文件重写/改格式。
 - 不打印 key；总结里用 `<已设置>` 代替。
 - Windows 的 `cmd /c npx` 用于绕过 PATHEXT；Unix 用 `npx`。
 
@@ -275,7 +301,7 @@ Remote：
 1. 校验 JSON 配置：`node -e "JSON.parse(require('fs').readFileSync(<path>,'utf8'))"`。
 2. 检查 skills 文件存在：列出 `~/.agents/skills/strategy-search/`、`~/.agents/skills/ccproxy/`。
 3. 检查 Claude junction：Windows `cmd /c dir /AL "%USERPROFILE%\.claude"`；Unix `ls -la ~/.claude/skills`。
-4. 检查 Codex TOML：`grep '^\[mcp_servers\.' ~/.codex/config.toml`（Windows 用 `Select-String`）。
+4. 检查 Codex TOML：`grep '^\[mcp_servers\.' ~/.codex/config.toml`（Windows 用 `Select-String`）；可选 `CODEX_HOME=<codex 目录> codex mcp list` 确认 CLI 能解析。
 5. 输出总结表：每个 CLI 的 AGENTS.md、skills、MCP 状态（已安装/已存在/跳过）。
 6. 提醒用户重启 CLI（Claude Code 可用 `/mcp` 重连）后生效；不要在本轮调用真实搜索 API。
 
@@ -291,7 +317,7 @@ Remote：
 
 ## Payload（安装内容）
 
-以下是需要写入的文件原文。写入时去掉 `<<<FILE:...>>>` / `<<<END:...>>>` 行，只写中间内容。
+以下是需要写入的文件原文。按整行 marker 提取，只写中间内容；保留文件本身的一个结尾换行，不要额外添加空行，也不要写入 marker 本身。
 
 <<<FILE:AGENTS.md>>>
 {{AGENTS_MD}}

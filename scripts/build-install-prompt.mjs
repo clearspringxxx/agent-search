@@ -20,7 +20,10 @@ let output = fs.readFileSync(templatePath, "utf8").replace(/\r\n/g, "\n");
 
 for (const [placeholder, relativePath] of payloads) {
   const absolutePath = path.join(root, relativePath);
-  const content = fs.readFileSync(absolutePath, "utf8").replace(/\r\n/g, "\n");
+  const content = fs
+    .readFileSync(absolutePath, "utf8")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n+$/, "");
 
   if (content.includes("<<<FILE:") || content.includes("<<<END:")) {
     throw new Error(`Payload collision in ${relativePath}: contains a payload marker`);
