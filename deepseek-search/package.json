@@ -1,6 +1,6 @@
 {
   "name": "deepseek-search-api-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Generic local stdio MCP server for DeepSeek's official web search API. Bring your own API key via DEEPSEEK_API_KEY.",
   "type": "module",
   "main": "index.js",
