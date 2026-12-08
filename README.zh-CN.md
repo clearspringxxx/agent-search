@@ -78,7 +78,7 @@
 | `tavily` | HTTP | `https://mcp.tavily.com/mcp/?tavilyApiKey=<KEY>` | https://app.tavily.com/home |
 | `bright-data` | HTTP | `https://mcp.brightdata.com/mcp?token=<KEY>` | https://brightdata.com/cp/setting/users |
 
-推荐安装全部四个；没有对应 key 的可以跳过。安装助手会在选择后逐个询问 key；可以直接粘贴，也可以跳过、安装后通过环境变量 / 配置文件补。Key 只写入目标配置，不会提交到仓库。
+推荐安装全部四个；没有对应 key 的可以跳过。安装助手会在选择后逐个询问 key；可以在当前问题里直接粘贴，或留空稍后自己填写。Key 只写入目标配置，不会提交到仓库。
 
 ## 可选工具
 

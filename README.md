@@ -80,7 +80,7 @@ The installer scans your environment and asks which CLIs, skills, and MCPs to in
 | `tavily` | HTTP | `https://mcp.tavily.com/mcp/?tavilyApiKey=<KEY>` | https://app.tavily.com/home |
 | `bright-data` | HTTP | `https://mcp.brightdata.com/mcp?token=<KEY>` | https://brightdata.com/cp/setting/users |
 
-Recommended: install all four; skip any you don't have a key for. The installer asks for each selected MCP's key separately; you can paste it, or skip and add it later via environment variables / config. Keys are written only to the target config; nothing is committed to this repository.
+Recommended: install all four; skip any you don't have a key for. The installer asks for each selected MCP's key separately; you can paste it in the current prompt, or leave it blank and fill it later yourself. Keys are written only to the target config; nothing is committed to this repository.
 
 ## Optional tools
 
