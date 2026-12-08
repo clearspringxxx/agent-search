@@ -58,9 +58,11 @@ Payload 在文件末尾，每个块以**整行**的 `<<<FILE:name>>>` 开始，�
 
 1. **安装到哪些 CLI？** 多选：Claude Code / Codex / OpenCode（只列检测到的；默认全选）。
 2. **安装哪些 skills？** 多选：`strategy-search` / `ccproxy`（默认全选）。
-3. **安装哪些 MCP？** 多选：`context7` / `deepseek-search` / `tavily` / `bright-data`（默认不选）。
+3. **安装哪些 MCP？** 多选：`context7` / `deepseek-search` / `tavily` / `bright-data`。**默认全选，推荐安装全部四个**；没有对应 key 的可以取消，或在下一步留空跳过。不要提供「都不装（推荐）」这种默认 / 推荐项。
 4. **是否查看可选工具？** 只输出链接，让用户自行决定；不要自动安装。
 5. 如果用户说 dry-run/只检查，记录并只输出计划。
+
+MCP 仍是可选项：用户可以取消任意项；推荐安装不等于强制安装。
 
 对第 3 步选中的每个 MCP，按下面顺序询问 key（一次只问一个；给出获取网址；留空=跳过该 MCP）：
 
